@@ -21,6 +21,28 @@ def setup_seed(seed):
     torch.backends.cudnn.benchmark = False
     torch.backends.cudnn.deterministic = True
 
+def load_graph(k, graph_k_save_path, graph_save_path, data_path):
+    if k:
+        path = graph_k_save_path
+    else:
+        path = graph_save_path
+
+    print("Loading path:", path)
+
+    data = np.loadtxt(data_path, dtype=float)
+    n, _ = data.shape
+    idx = np.array([i for i in range(n)], dtype=np.int32)
+    idx_map = {j: i for i, j in enumerate(idx)}
+    edges_unordered = np.genfromtxt(path, dtype=np.int32)
+    edges = np.array(list(map(idx_map.get, edges_unordered.flatten())),
+                     dtype=np.int32).reshape(edges_unordered.shape)
+    adj = sp.coo_matrix((np.ones(edges.shape[0]), (edges[:, 0], edges[:, 1])), shape=(n, n), dtype=np.float32)
+    adj = adj + adj.T.multiply(adj.T > adj) - adj.multiply(adj.T > adj)
+    adj = adj + sp.eye(adj.shape[0])
+    adj = normalize(adj)
+    adj = sparse_mx_to_torch_sparse_tensor(adj)
+    return adj
+
 def normalize(mx):
     rowsum = np.array(mx.sum(1))
     r_inv = np.power(rowsum, -1).flatten()
